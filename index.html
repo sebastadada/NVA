@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Para mi novia, mi Saturno</title>
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; background-color: #000; color: white; font-family: 'Arial', sans-serif; }
+        
+        /* PANTALLA DE CARGA */
+        #loader {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            background-color: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 1s ease-out, visibility 1s;
+        }
+
+        #btn-entrar {
+            padding: 15px 30px;
+            font-size: 18px;
+            background: transparent;
+            color: #ffb6c1;
+            border: 2px solid #ffb6c1;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 15px rgba(255, 182, 193, 0.3);
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        #btn-entrar:hover {
+            background: #ffb6c1;
+            color: #000;
+            box-shadow: 0 0 30px rgba(255, 182, 193, 0.6);
+            transform: scale(1.1);
+        }
+
+        #canvas-container { position: relative; width: 100vw; height: 100vh; }
+        
+        #instrucciones {
+            position: absolute; bottom: 20px; width: 100%; text-align: center;
+            font-size: 16px; color: #ffb6c1; pointer-events: none;
+            text-shadow: 0 0 8px rgba(255, 20, 147, 0.8);
+            font-weight: bold;
+        }
+
+        .corazon-css {
+            position: absolute; color: #ff0000; font-size: 25px;
+            pointer-events: none; animation: flotar 3s linear;
+        }
+
+        @keyframes flotar { to { transform: translateY(-120px); opacity: 0; } }
+    </style>
+</head>
+<body>
+
+<div id="loader">
+    <button id="btn-entrar">Presiona aqui para entrar Danna ❤️</button>
+</div>
+
+<div id="canvas-container"></div>
+<div id="instrucciones">Prometo volverme mejor niño para estar juntos ❤️</div>
+
+<script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.150.1/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.150.1/examples/jsm/"
+    }
+  }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+    import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+
+    let scene, camera, renderer, controls;
+    let saturnPlanet, saturnRings, stars;
+    let textosOrbitando = [];
+
+    const frases = ["TE AMO", "TE QUIERO", "SIEMPRE JUNTOS", "MI MUNDO", "TE ADORO", "MI ESTRELLITA", "ERES IMPORTANTE"];
+
+    // Función para quitar el cargador
+    document.getElementById('btn-entrar').addEventListener('click', () => {
+        const loader = document.getElementById('loader');
+        loader.style.opacity = '0';
+        setTimeout(() => {
+            loader.style.visibility = 'hidden';
+        }, 1000);
+    });
+
+    init();
+    animate();
+
+    function init() {
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 15, 35);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const sunLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        sunLight.position.set(-40, 20, 20);
+        scene.add(sunLight);
+
+        // Saturno procesado por Canvas (Colores reales)
+        const canvas = document.createElement('canvas');
+        canvas.width = 512; canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        const gradiente = ctx.createLinearGradient(0, 0, 0, 512);
+        gradiente.addColorStop(0, "#4b3621");
+        gradiente.addColorStop(0.2, "#e2bf7d");
+        gradiente.addColorStop(0.4, "#b59e5f");
+        gradiente.addColorStop(0.6, "#e2bf7d");
+        gradiente.addColorStop(0.8, "#8d7345");
+        gradiente.addColorStop(1, "#4b3621");
+        ctx.fillStyle = gradiente;
+        ctx.fillRect(0, 0, 512, 512);
+        const texturaProcesada = new THREE.CanvasTexture(canvas);
+        
+        saturnPlanet = new THREE.Mesh(
+            new THREE.SphereGeometry(6, 64, 64),
+            new THREE.MeshPhongMaterial({ map: texturaProcesada, shininess: 20 })
+        );
+        scene.add(saturnPlanet);
+
+        // Aro
+        const ringGeom = new THREE.RingGeometry(8, 14, 128);
+        const ringMat = new THREE.MeshPhongMaterial({ color: 0xc5ab6e, side: THREE.DoubleSide, transparent: true, opacity: 0.7 });
+        saturnRings = new THREE.Mesh(ringGeom, ringMat);
+        saturnRings.rotation.x = Math.PI / 2;
+        scene.add(saturnRings);
+
+        // Estrellas
+        const starGeom = new THREE.BufferGeometry();
+        const starPos = [];
+        for (let i = 0; i < 4000; i++) {
+            starPos.push((Math.random() - 0.5) * 300, (Math.random() - 0.5) * 300, (Math.random() - 0.5) * 300);
+        }
+        starGeom.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+        stars = new THREE.Points(starGeom, new THREE.PointsMaterial({ color: 0xffffff, size: 0.15 }));
+        scene.add(stars);
+
+        // Textos
+        const fontLoader = new FontLoader();
+        fontLoader.load('https://unpkg.com/three@0.150.1/examples/fonts/helvetiker_bold.typeface.json', (font) => {
+            frases.forEach((texto, i) => {
+                const textGeom = new TextGeometry(texto, { font: font, size: 2.0, height: 0.5 });
+                textGeom.center();
+                const textMat = new THREE.MeshPhongMaterial({ color: 0xffd700, emissive: 0xff69b4, emissiveIntensity: 0.3 });
+                const mesh = new THREE.Mesh(textGeom, textMat);
+                const radio = 22; 
+                const angulo = (i / frases.length) * Math.PI * 2;
+                mesh.position.x = Math.cos(angulo) * radio;
+                mesh.position.z = Math.sin(angulo) * radio;
+                mesh.position.y = (Math.random() - 0.5) * 10;
+                mesh.userData = { radio, angulo, velocidad: 0.004 };
+                textosOrbitando.push(mesh);
+                scene.add(mesh);
+            });
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        window.addEventListener('mousedown', (e) => crearCorazonCSS(e.clientX, e.clientY));
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        if (saturnPlanet) saturnPlanet.rotation.y += 0.005;
+        if (stars) stars.rotation.y += 0.0002;
+        textosOrbitando.forEach(mesh => {
+            mesh.userData.angulo += mesh.userData.velocidad;
+            mesh.position.x = Math.cos(mesh.userData.angulo) * mesh.userData.radio;
+            mesh.position.z = Math.sin(mesh.userData.angulo) * mesh.userData.radio;
+            mesh.lookAt(camera.position);
+        });
+        controls.update();
+        renderer.render(scene, camera);
+    }
+
+    function crearCorazonCSS(x, y) {
+        const corazon = document.createElement('div');
+        corazon.innerHTML = '❤️';
+        corazon.className = 'corazon-css';
+        corazon.style.left = x + 'px';
+        corazon.style.top = y + 'px';
+        document.body.appendChild(corazon);
+        setTimeout(() => corazon.remove(), 3000);
+    }
+</script>
+</body>
+</html>
